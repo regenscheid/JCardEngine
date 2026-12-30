@@ -1,0 +1,75 @@
+name: PQC build
+
+# Builds and tests the simulator for the PIV stack. OpenFIPS201 and piv-test pin a
+# commit of this repository and build it from source; no build output is committed.
+# Pushing a tag named pqc-* publishes jcard.jar as a prerelease.
+
+on:
+  push:
+    branches: [main, pqc]
+    tags: ["pqc-*"]
+  pull_request:
+    branches: [main, pqc]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test (Java ${{ matrix.java }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["17", "21", "25"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build and test
+        run: ./scripts/build.sh --no-transfer-progress
+      - name: Keep the Java 17 JAR for the release
+        if: matrix.java == '17' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jcard
+          path: tool/target/jcard.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jcard
+          path: dist
+      - name: Create the GitHub release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag --prerelease --title "PQC simulator $GITHUB_REF_NAME" \
+            --notes "Built from $GITHUB_SHA with JDK 17. Experimental ML-DSA and ML-KEM support for PIV prototyping." \
+            ./*
