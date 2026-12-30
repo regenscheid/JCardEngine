@@ -27,6 +27,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -267,7 +268,7 @@ public class JCardTool {
                 int[] activeAdapter = {0};
                 boolean[] started = new boolean[adapters.size()];
                 if (!adapters.isEmpty()) {
-                    exec.submit(adapters.get(0));
+                    startAdapter(exec, adapters.get(0));
                     started[0] = true;
                 }
 
@@ -294,7 +295,7 @@ public class JCardTool {
                 } else {
                     // Piped stdin: read line-based commands (for scripting)
                     System.err.println("Control mode (stdin): send 'switch', 'tap', 'connect', 'disconnect', or 'quit'");
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
                     String line;
                     while ((line = reader.readLine()) != null) {
                         line = line.trim().toLowerCase();
@@ -331,6 +332,20 @@ public class JCardTool {
             System.err.println(e.getClass().getSimpleName() + ": " + e.getMessage());
             System.exit(2);
         }
+    }
+
+    // Runs an adapter in the background. Nothing waits for its result, so report a failure here,
+    // unless the tool is shutting down and has interrupted the adapter itself.
+    private static void startAdapter(ExecutorService exec, AbstractTCPAdapter adapter) {
+        exec.execute(() -> {
+            try {
+                adapter.call();
+            } catch (RuntimeException e) {
+                if (!exec.isShutdown()) {
+                    System.err.println(adapter + " stopped: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                }
+            }
+        });
     }
 
     // Returns true if command was recognized. The card is presented on one interface at a time;
@@ -375,7 +390,7 @@ public class JCardTool {
                 activeAdapter[0] = (active + 1) % adapters.size();
                 int next = activeAdapter[0];
                 if (!started[next]) {
-                    exec.submit(adapters.get(next)); // first activation: starts presenting the card
+                    startAdapter(exec, adapters.get(next)); // first activation: starts presenting the card
                     started[next] = true;
                 } else {
                     adapters.get(next).connected(true);
