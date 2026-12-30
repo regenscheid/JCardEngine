@@ -20,8 +20,10 @@ GlobalPlatformPro is pinned to published version `26.06.04`; the CAP build uses
 ant-javacard `v26.05.15` with a checked SHA-256 digest. Build tools and test
 outputs are generated locally. `JAVA_HOME` may select another supported JDK.
 
-Inherited GitHub workflows have manual triggers only while local validation is
-being established. The complete applet/provisioning smoke test is in piv-test:
+The `PQC build` workflow runs the same script on JDK 17, 21 and 25 for each push and
+pull request to `main` or `pqc`. Pushing a tag named `pqc-*` publishes `jcard.jar`
+and its SHA-256 as a prerelease. The upstream project's own workflows keep manual
+triggers only. The complete applet/provisioning smoke test is in piv-test:
 `python tools/stack.py smoke` after building its pinned stack.
 
 ## Upstream project
