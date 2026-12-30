@@ -285,8 +285,9 @@ public class JCardTool {
                                 System.err.println("Quit.");
                                 break;
                             } else {
-                                if (!handleControlCommand(String.valueOf((char) c), adapters, exec, started, activeAdapter))
+                                if (!handleControlCommand(String.valueOf((char) c), adapters, exec, started, activeAdapter)) {
                                     System.err.println("Press 't' to trigger tap, 'c'/'connect' present, 'disconnect' remove, 's' to switch interface, 'q' or Esc to quit.");
+                                }
                             }
                         }
                     }
@@ -301,8 +302,9 @@ public class JCardTool {
                             System.err.println("Quit.");
                             break;
                         } else {
-                            if (!handleControlCommand(line, adapters, exec, started, activeAdapter))
+                            if (!handleControlCommand(line, adapters, exec, started, activeAdapter)) {
                                 System.err.println("Unknown command: " + line + ". Use: switch, tap, connect, disconnect, quit");
+                            }
                         }
                     }
                 }
